@@ -1,13 +1,14 @@
 # State: pigeon
 
-Overwritten to stay current (loopers and agents). Last updated: 2026-11-29 by looper (#20).
+Overwritten to stay current (loopers and agents). Last updated: 2026-12-01 by looper (#18).
 
 - **Version / line:** v0.1.11 (the 0.1 line, tagged at 2dbf75d; #20), its image `ghcr.io/tacplus-dev/pigeon:0.1.11`,
-  which the line tag `:0.1` names once its release run publishes it (linux/arm64; #2); tacplus floor 2.6 (#8; coop
-  declares 2.6), the build pinned by `tacplus.lock` to tacplus 2.6.17 and its `build:2.6.17` image by digest (#20;
-  2.6.16 was #19's, 2.6.14 #16's, 2.6.13 #10's, Go 1.27.4, fixing GO-2026-6859)
+  which the line tag `:0.1` names once its release run publishes it (linux/arm64; #2); tacplus floor 2.7 (#18; 2.6 was #8's;
+  coop and eventbus declare 2.6, which a 2.7 floor allows), the build pinned by `tacplus.lock` to tacplus 2.7.2 and
+  its `build:2.7.2` image by digest (#18; 2.6.17 was #20's, 2.6.16 #19's, 2.6.14 #16's, 2.6.13 #10's, Go 1.27.4,
+  fixing GO-2026-6859). tacplus 2.8 is released: the floor's next move (PROPOSALS.md)
 - **Works:** the generic pigeon host `pigeonhost` with the built-in kind `echo.ping`; every message a task causes (its
-  Ready, result or failure) carries the task's `trace_id` (#7). In the pinned image (tacplus 2.6.17), `just gates` (`tacplus build` leaving every tracked file as it was, `go mod tidy` with no diff, gofmt,
+  Ready, result or failure) carries the task's `trace_id` (#7). In the pinned image (tacplus 2.7.2), `just gates` (`tacplus build` leaving every tracked file as it was, `go mod tidy` with no diff, gofmt,
   `go build`, `go vet`, `go test ./...`; the justfile is #9's) passes; govulncheck v1.9.0 finds no vulnerabilities in the
   `pigeonhost` it builds (#8, #10).
   A pushed `vX.Y.Z` tag runs `.github/workflows/release.yml` (#2; README, Releases): the gates on the tag in its
@@ -32,6 +33,6 @@ Overwritten to stay current (loopers and agents). Last updated: 2026-11-29 by lo
   `tacplus.lock`, and the floor's `build:2.5` image has no `tacplus` on the PATH of the non-root user the workflow
   builds as, so v0.1.1 is the first image, as #2 allows. Not deployed.
 - **Known gaps:** the image is linux/arm64 only, as the fleets run (`PLATFORMS` in release.yml turns amd64 on;
-  PROPOSALS.md). The looper's `tacplus` wrapper runs the pinned release, in its line's `build:2.6` image; the Go gates
+  PROPOSALS.md). The looper's `tacplus` wrapper runs the pinned release, in its line's `build:2.7` image; the Go gates
   run in the lock's `build_image`. Building main in tacplus-dev/build from the pin is #9.
 - **Blocked on:** nothing.
