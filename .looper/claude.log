@@ -1,0 +1,206 @@
+= init
+= thinking_tokens
+= thinking_tokens
+> Bash /usr/local/bin/repo-looper --repo pigeon --issue-text 18 | tail -30; /usr/local/bin/repo-looper --repo pigeon --issue-text tacplus#954 | head -60; gh issue view 954 --repo tacplus-dev/tacplus --json state,closedAt; cat tacplus.yaml tacplus.lock
+= task_started
+= task_notification
+< $ gh api --paginate /orgs/tacplus-dev/packages/container/tacplus%2Fbuild/versions --jq '.[].metadata.container.tags[]' | grep -c '^2\.7' 0 $ curl -sSI -H "Authorization: Bearer $T" https://ghcr.io/v2/tacplus-dev/tacplus/build/manifests/2.7     # and 2.7.0 HTTP/2 404 ```  No `build:2.7` or `build:2.7...
+= thinking_tokens
+= thinking_tokens
+> Bash gh release list --repo tacplus-dev/tacplus --limit 6; gh api --paginate /orgs/tacplus-dev/packages/container/tacplus%2Fbuild/versions --jq '.[] | select(any(.metadata.container.tags[]; startswith("2.7"))) | [.name, (.metadata.container.tags|join(","))] | @tsv' 2>&1 | head; ls; cat justfile | head -8...
+= task_started
+= task_notification
+< v2.8.0	Latest	v2.8.0	2026-12-01T12:41:00Z v2.7.2		v2.7.2	2026-12-01T12:24:22Z v2.7.1		v2.7.1	2026-12-01T00:56:10Z v2.6.17		v2.6.17	2026-11-28T13:11:43Z v2.6.16		v2.6.16	2026-11-28T02:45:45Z v2.6.15		v2.6.15	2026-11-27T23:12:46Z sha256:43dbe999db8090cfbb0eed5a0a5cf5970f6d75c6662fc4647111b10a5e08ada8	...
+= thinking_tokens
+= thinking_tokens
+= thinking_tokens
+= thinking_tokens
+> Bash git show 7ddb081 --stat; git show 2dbf75d -- tacplus.lock Dockerfile; grep -n "2\.6\|build:" Dockerfile ci/* STATE.md README.md 2>/dev/null | head -40; gh api --paginate /orgs/tacplus-dev/packages/container/tacplus%2Fbuild/versions --jq '.[] | select(any(.metadata.container.tags[]; startswith("2.8")...
+= task_started
+= task_notification
+< commit 7ddb081319fc106f05a12fa0221f04c1368a3429 Author: jodydadescott <jody@thescottsweb.com> Date:   Sun Nov 8 06:05:04 2026 +0000      Move the tacplus floor to 2.6 and pin it in tacplus.lock          2.6 is the latest released tacplus line and the floor follows it (#5 moved     it the same way). ...
+= thinking_tokens
+= thinking_tokens
+= thinking_tokens
+> Bash git fetch -q origin; git log --oneline v0.1.11..origin/main; git log --oneline -1 origin/main-green; cat STATE.md; grep -n "FROM\|tacplus" Dockerfile; grep -n "2\.[678]\|floor" PROPOSALS.md
+< 30765be HISTORY.md and the planning files: the nightly's (looper#273) e79cacc HISTORY.md: #20 (looper) fe3edc0 STATE.md: the build is pinned to tacplus 2.6.17, v0.1.11 tagged, v0.1.10 published (#20) 5ec9727 HISTORY.md: releases (looper) 30765be HISTORY.md and the planning files: the nightly's (loop...
+= thinking_tokens
+= thinking_tokens
+> Bash sed -i 's/^tacplus: "2.6"$/tacplus: "2.7"/' tacplus.yaml && sed -i 's/^tacplus: 2.6.17$/tacplus: 2.7.2/; s|^build_image: .*|build_image: ghcr.io/tacplus-dev/tacplus/build:2.7.2@sha256:43dbe999db8090cfbb0eed5a0a5cf5970f6d75c6662fc4647111b10a5e08ada8|' tacplus.lock && git diff
+< diff --git a/tacplus.lock b/tacplus.lock index a818cf2..7d91662 100644 --- a/tacplus.lock +++ b/tacplus.lock @@ -1,4 +1,4 @@  # The tacplus release and build image every build of this repository runs, exactly.  # Written by `tacplus pin`; move it with `tacplus pin`, in a commit. A build never moves ...
+The 2.7 floor and the tacplus 2.7.2 pin are edited. Next I'm checking the image digest against the registry, then committing and building.
+> Bash T=$(curl -s "https://ghcr.io/token?scope=repository:tacplus-dev/tacplus/build:pull" | python3 -I -c 'import sys,json;print(json.load(sys.stdin)["token"])'); curl -sSI -H "Authorization: Bearer $T" -H 'Accept: application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list....
+< HTTP/2 200  docker-content-digest: sha256:43dbe999db8090cfbb0eed5a0a5cf5970f6d75c6662fc4647111b10a5e08ada8
+> Bash git commit -qam "Move the tacplus floor to 2.7 and pin tacplus 2.7.2  2.7 is a released tacplus line (v2.7.0, 2026-11-26) and the floor follows the newest released line (#5 and #8 moved it the same way). tacplus#954 has now published its build image: the lock pins the 2.7 line's newest patch, 2.7.2,...
+< 1828482
+= thinking_tokens
+= thinking_tokens
+While it builds, I'm running the trace check and the `ci/` tests that need no container.
+> Bash /usr/local/bin/looper-trace check 2>&1 | tail -20; (which go && go test ./ci/ 2>&1 | tail -5) || echo no go
+= task_started
+= task_notification
+< looper-trace: /var/lib/looper-cache/work/pigeon/issues/18 verdict: pass (0 handlers, 0 findings) /usr/local/go/bin/go ok  	github.com/tacplus-dev/pigeon/ci	1.224s
+Now the STATE.md update (its own commit, after the build) and a PROPOSALS.md note about 2.8.
+> Bash tail -5 PROPOSALS.md; sleep 60; tail -5 /tmp/b18.log
+= task_started
+= task_notification
+< Exit code 1 - **The nightly scan should be able to run `just gates`** (2026-11-15, nightly scan): the scan is asked to report the gates failing on main, but in its job `just gates` stops at `generate`: the looper's `tacplus` wrapper runs the pinned release as a sibling container on the host's docker...
+> Bash ps -p 1828482 -o pid,etime,cmd; ls -la /tmp/b18.log /tmp | head
+<     PID     ELAPSED CMD ls: cannot access '/tmp/b18.log': No such file or directory /tmp: total 525488 drwxrwxrwt  1 root       root        69632 Dec  1 14:43 . drwxr-xr-x  1 root       root         4096 Dec  1 11:37 .. -rw-r--r--  1 looper-172 looper-172   2038 Dec  1 13:41 172-outcome.md -rw-r--r-...
+= thinking_tokens
+= thinking_tokens
+> Bash git log --oneline -2 && git status --short
+< 30765be HISTORY.md and the planning files: the nightly's (looper#273) e79cacc HISTORY.md: #20 (looper)  M tacplus.lock  M tacplus.yaml
+The whole chain had been backgrounded and killed when the shell exited, so nothing was committed. Redoing it in separate steps.
+> Bash git commit -qam "Move the tacplus floor to 2.7 and pin tacplus 2.7.2  2.7 is a released tacplus line (v2.7.0, 2026-11-26) and the floor follows the newest released line (#5 and #8 moved it the same way). tacplus#954 has now published its build image: the lock pins the 2.7 line's newest patch, 2.7.2,...
+< Exit code 128 Author identity unknown  *** Please tell me who you are.  Run    git config --global user.email "you@example.com"   git config --global user.name "Your Name"  to set your account's default identity. Omit --global to set the identity only in this repository.  fatal: empty ident name (fo...
+> Bash cd /var/lib/looper-cache/work/pigeon/issues/18; nohup /usr/local/bin/repo-looper --repo pigeon --issue 18 --build > /tmp/b18.log 2>&1 & echo $!
+< 1867199
+= thinking_tokens
+= thinking_tokens
+The build started on an uncommitted tree, so I'm stopping it and setting a commit identity first.
+> Bash kill 1867199; cd /var/lib/looper-cache/work/pigeon/issues/18; git log -8 --format='%an <%ae> | %cn <%ce> | %s'; env | grep -i '^GIT_' 
+< /bin/bash: line 1: kill: (1867199) - No such process jodydadescott <jody@thescottsweb.com> | jodydadescott <jody@thescottsweb.com> | HISTORY.md and the planning files: the nightly's (looper#273) jodydadescott <jody@thescottsweb.com> | jodydadescott <jody@thescottsweb.com> | HISTORY.md: #20 (looper) ...
+= thinking_tokens
+= thinking_tokens
+> Bash cd /var/lib/looper-cache/work/pigeon/issues/18; cat /tmp/b18.log | tail -5; git config user.name tacplus-looper; git config user.email noreply@anthropic.com; git commit -qam "Move the tacplus floor to 2.7 and pin tacplus 2.7.2  2.7 is a released tacplus line (v2.7.0, 2026-11-26) and the floor follow...
+< [2026-12-01T14:43:42Z] FATAL uncommitted changes: commit them first; --build builds your HEAD as committed 0055ce6 Move the tacplus floor to 2.7 and pin tacplus 2.7.2
+The earlier attempt was refused and ran nothing. Starting the real build now:
+> Bash cd /var/lib/looper-cache/work/pigeon/issues/18; nohup /usr/local/bin/repo-looper --repo pigeon --issue 18 --build > /tmp/b18.log 2>&1 & echo $!
+< 1872555
+> ToolSearch {"query":"select:Monitor","max_results":1}
+< 
+> Bash until ! kill -0 1872555 2>/dev/null; do sleep 5; done; tail -15 /tmp/b18.log
+= background_tasks_changed
+= task_started
+< Command running in background with ID: bniijosbw. Output is being written to: /var/lib/looper-cache/work/pigeon/homes/looper-18/tmp/claude-61003/-var-lib-looper-cache-work-pigeon-issues-18/1f24ad7a-d475-4893-9779-56dec6039407/tasks/bniijosbw.output. You will be notified when it completes. To check i...
+The build is running. In the meantime I'm adding the 2.8 note to PROPOSALS.md and drafting STATE.md.
+> Bash cd /var/lib/looper-cache/work/pigeon/issues/18; grep -n "^## " PROPOSALS.md; grep -n "^- \*\*" PROPOSALS.md | tail -3 | cut -c1-80
+< 6:## Open 20:## Promoted / declined 16:- **The nightly scan should be able to run `just gates`** (2026-11-15, nightl 17:- **The build's security checks should scan the release image, not only the s 18:- **The build's security report should find what the nightly's finds in the s
+> Edit /var/lib/looper-cache/work/pigeon/issues/18/PROPOSALS.md
+< The file /var/lib/looper-cache/work/pigeon/issues/18/PROPOSALS.md has been updated successfully.
+> Bash cd /var/lib/looper-cache/work/pigeon/issues/18; git commit -qam "PROPOSALS.md: the floor's next move, to 2.8 (#18)  Co-Authored-By: Claude <noreply@anthropic.com>" && git log --oneline -3
+< 87f2727 PROPOSALS.md: the floor's next move, to 2.8 (#18) 0055ce6 Move the tacplus floor to 2.7 and pin tacplus 2.7.2 30765be HISTORY.md and the planning files: the nightly's (looper#273)
+= thinking_tokens
+= thinking_tokens
+Now STATE.md: I'll commit it after the build passes.
+> Bash cd /var/lib/looper-cache/work/pigeon/issues/18; python3 -I - <<'EOF' p='STATE.md'; s=open(p).read() rep=[ ("Last updated: 2026-11-29 by looper (#20).","Last updated: 2026-12-01 by looper (#18)."), ("""tacplus floor 2.6 (#8; coop   declares 2.6), the build pinned by `tacplus.lock` to tacplus 2.6.17 a...
+<  STATE.md | 13 +++++++------  1 file changed, 7 insertions(+), 6 deletions(-)
+STATE.md is staged in the working tree. Waiting on the build:
+> Bash until ! kill -0 1872555 2>/dev/null; do sleep 10; done; tail -15 /tmp/b18.log
+= task_started
+= background_tasks_changed
+= task_updated
+< Command did not complete within its 600s timeout and was moved to the background (ID: b9cd3cr77). Output is being written to: /var/lib/looper-cache/work/pigeon/homes/looper-18/tmp/claude-61003/-var-lib-looper-cache-work-pigeon-issues-18/1f24ad7a-d475-4893-9779-56dec6039407/tasks/b9cd3cr77.output. Yo...
+> Bash tail -5 /tmp/b18.log
+< [2026-12-01T14:43:53Z] checkpoint of #18 (a build) pushed to looper/pigeon-18:  4 files changed, 260 insertions(+), 3 deletions(-) [2026-12-01T14:43:53Z] build requested: pigeon 0055ce6, the gates full (no gates.yaml) the local build of pigeon 0055ce6, the gates full on base 30765be, in the build im...
+= thinking_tokens
+= thinking_tokens
+The build is queued behind two other repos' builds. Still waiting:
+> Bash until ! kill -0 1872555 2>/dev/null; do sleep 10; done; tail -8 /tmp/b18.log
+= task_started
+= task_notification
+< [2026-12-01T14:43:53Z] checkpoint of #18 (a build) pushed to looper/pigeon-18:  4 files changed, 260 insertions(+), 3 deletions(-) [2026-12-01T14:43:53Z] build requested: pigeon 0055ce6, the gates full (no gates.yaml) the local build of pigeon 0055ce6, the gates full on base 30765be, in the build im...
+= task_updated
+= task_notification
+= background_tasks_changed
+> Bash L=/var/lib/looper-cache/work/pigeon/runs/20261201T144105Z-issue-18/builds/20261201T144353Z-60315450.log; grep -iE "tacplus (version|2\.)|go test|^ok|FAIL|security|finding|govuln|new " $L | head -30; tail -15 $L
+< If you want to create a new branch to retain commits you create, you may If you want to create a new branch to retain commits you create, you may If you want to create a new branch to retain commits you create, you may If you want to create a new branch to retain commits you create, you may If you w...
+The full gates passed on 2.7.2. Next I'm checking the log for security findings, then committing STATE.md and landing.
+> Bash L=/var/lib/looper-cache/work/pigeon/runs/20261201T144105Z-issue-18/builds/20261201T144353Z-60315450.log; grep -inE "osv|trivy|semgrep|govulncheck|vulnerab|security report" $L | grep -v "Wrote library" | head; grep -n "tacplus.*2\.7" $L | head -3
+< 1:local build of pigeon 0055ce6, the gates full on base 30765be, in ghcr.io/tacplus-dev/tacplus/build:2.7.2@sha256:43dbe999db8090cfbb0eed5a0a5cf5970f6d75c6662fc4647111b10a5e08ada8 (container looper-vm-pigeon-0055ce64b2d2-1874610) 19:[2026-12-01T14:58:43Z] TACPLUS_BIN=tacplus: the image's own tacplus...
+= task_updated
+= task_notification
+= background_tasks_changed
+The local build runs no security scans, so I'll leave that for the merge's own checks. Committing STATE.md alone and landing:
+> Bash cd /var/lib/looper-cache/work/pigeon/issues/18; git commit -q STATE.md -m "STATE.md: the tacplus floor is 2.7, pinned to 2.7.2 (#18)  Co-Authored-By: Claude <noreply@anthropic.com>" && git status --short && git log --oneline -4; nohup /usr/local/bin/repo-looper --repo pigeon --issue 18 --land > /tmp...
+< error: insufficient permission for adding an object to repository database .git/objects fatal: failed to write commit object 2756660
+The STATE.md commit failed (object permissions), but the land started anyway. Stopping it:
+> Bash kill 2756660; sleep 2; cat /tmp/l18.log; cd /var/lib/looper-cache/work/pigeon/issues/18; git log --oneline -3; git status --short; find .git/objects -maxdepth 1 ! -user looper-18 | head; ls -ld .git/objects .git/objects/* | awk '{print $1,$3,$4}' | sort | uniq -c | head
+< /bin/bash: line 1: kill: (2756660) - No such process [2026-12-01T14:59:51Z] FATAL uncommitted changes: commit your change on looper/pigeon-18 first; --land opens a merge request of its commits 87f2727 PROPOSALS.md: the floor's next move, to 2.8 (#18) 0055ce6 Move the tacplus floor to 2.7 and pin tac...
+= thinking_tokens
+= thinking_tokens
+= thinking_tokens
+= thinking_tokens
+= thinking_tokens
+= thinking_tokens
+The land refused cleanly. The problem is two object directories under `.git/objects` that are owned by root, most likely created by the build's checkpoint. I'll look at them before changing anything:
+> Bash cd /var/lib/looper-cache/work/pigeon/issues/18; ls -la .git/objects/6d .git/objects/3e
+< .git/objects/3e: total 12 drwxr-xr-x  2 root      root      4096 Dec  1 14:46 . drwxr-xr-x 22 looper-18 looper-18 4096 Dec  1 14:59 .. -r--r--r--  1 root      root       234 Dec  1 14:46 523798c24a8b4b6d6fa1062d01d21f23a37e18  .git/objects/6d: total 12 drwxr-xr-x  2 root      root      4096 Dec  1 1...
+= thinking_tokens
+= thinking_tokens
+Each holds one object. I'll replace the two directories with copies I own and keep the root-owned originals renamed out of git's way:
+> Bash cd /var/lib/looper-cache/work/pigeon/issues/18/.git/objects && for d in 3e 6d; do mv $d root-owned-$d && mkdir $d && cp root-owned-$d/* $d/; done; ls -la 3e 6d | grep -v total; cd ../..; git fsck --connectivity-only 2>&1 | tail -3; git commit -q STATE.md -m "STATE.md: the tacplus floor is 2.7, pinne...
+< 3e: drwxr-xr-x  2 looper-18 looper-18 4096 Dec  1 15:00 . drwxr-xr-x 24 looper-18 looper-18 4096 Dec  1 15:00 .. -r--r--r--  1 looper-18 looper-18  234 Dec  1 15:00 523798c24a8b4b6d6fa1062d01d21f23a37e18  6d: drwxr-xr-x  2 looper-18 looper-18 4096 Dec  1 15:00 . drwxr-xr-x 24 looper-18 looper-18 409...
+Committed; the tree is clean. Landing now:
+> Bash cd /var/lib/looper-cache/work/pigeon/issues/18; nohup /usr/local/bin/repo-looper --repo pigeon --issue 18 --land > /tmp/l18.log 2>&1 & echo $!
+< 2770295
+> Bash until ! kill -0 2770295 2>/dev/null; do sleep 10; done; tail -15 /tmp/l18.log
+= task_started
+= background_tasks_changed
+= task_updated
+< Command did not complete within its 600s timeout and was moved to the background (ID: b354v9v29). Output is being written to: /var/lib/looper-cache/work/pigeon/homes/looper-18/tmp/claude-61003/-var-lib-looper-cache-work-pigeon-issues-18/1f24ad7a-d475-4893-9779-56dec6039407/tasks/b354v9v29.output. Yo...
+> Bash until ! kill -0 2770295 2>/dev/null; do sleep 10; done; tail -15 /tmp/l18.log
+= task_started
+= task_updated
+= task_notification
+= background_tasks_changed
+= background_tasks_changed
+= task_updated
+< Command did not complete within its 600s timeout and was moved to the background (ID: b82xozs01). Output is being written to: /var/lib/looper-cache/work/pigeon/homes/looper-18/tmp/claude-61003/-var-lib-looper-cache-work-pigeon-issues-18/1f24ad7a-d475-4893-9779-56dec6039407/tasks/b82xozs01.output. Yo...
+> Bash tail -6 /tmp/l18.log; until ! kill -0 2770295 2>/dev/null; do sleep 10; done; echo ---; tail -15 /tmp/l18.log
+= task_started
+= task_updated
+= task_notification
+= background_tasks_changed
+= background_tasks_changed
+= task_updated
+< Command did not complete within its 600s timeout and was moved to the background (ID: bo5ibosbw). Output is being written to: /var/lib/looper-cache/work/pigeon/homes/looper-18/tmp/claude-61003/-var-lib-looper-cache-work-pigeon-issues-18/1f24ad7a-d475-4893-9779-56dec6039407/tasks/bo5ibosbw.output. Yo...
+> Bash tail -6 /tmp/l18.log; ps -p 2770295 -o etime
+< [2026-12-01T15:00:09Z] the gates full (no gates.yaml) on your commits rebased onto main-green 30765be, the last main the rolling check found green: a local build on this looper VM before the merge request opens (looper#250) [2026-12-01T15:30:10Z] checkpoint of #18 (merge request) pushed to looper/pi...
+The land's own checkpoint is hitting root-owned object directories again. Checking:
+> Bash cd /var/lib/looper-cache/work/pigeon/issues/18; find .git -maxdepth 3 ! -user looper-18 -printf '%u %TT %p\n' | grep -v root-owned | head -20; grep -n "" /tmp/l18.log | head -20
+< root 15:11:25.8620560730 .git/objects/94 root 15:11:25.8620560730 .git/objects/94/7caaed9c11d0fee4ead3aa816e667ce6b7f63d root 15:21:29.5950543500 .git/objects/a3 root 15:21:29.5940543500 .git/objects/a3/d5a77fdc09f09924d3ad6da493e3198baa4680 root 14:56:19.5580586260 .git/objects/4b/e7ff3b8d0a1635def...
+= thinking_tokens
+= thinking_tokens
+The merge request is open: https://github.com/tacplus-dev/pigeon/pull/21. I'm checking it carries the right commits, then writing the final checkpoint.
+> Bash gh pr view 21 --repo tacplus-dev/pigeon --json commits,state,baseRefName --jq '.state, .baseRefName, (.commits[]|.oid[0:7]+" "+.messageHeadline)'
+< hint: if you need to wait for this pull request to be reviewed, merged, or closed before continuing, use this instead of polling:     gh event listen --resource https://github.com/tacplus-dev/pigeon/pull/21 --event com.github.pull_request.review.submitted.v1,com.github.pull_request.state.changed.v1 ...
+= task_updated
+= task_notification
+= background_tasks_changed
+> Bash cd /var/lib/looper-cache/work/pigeon/issues/18; /usr/local/bin/repo-looper --repo pigeon --issue 18 --checkpoint "Done: merge request #21 (0055ce6 floor 2.7 + pin tacplus 2.7.2 / build:2.7.2@sha256:43dbe999…, 87f2727 PROPOSALS.md floor-to-2.8 note, 6e274e6 STATE.md) on main-green 30765be; full gates...
+< [2026-12-01T15:30:28Z] checkpoint of #18 (a step) pushed to looper/pigeon-18:  7 files changed, 380 insertions(+), 9 deletions(-)
+I opened merge request #21 (https://github.com/tacplus-dev/pigeon/pull/21), which moves pigeon's tacplus floor to 2.7. The full gates passed in the land's local build, rebased onto main-green 30765be. That build doesn't run the security scans, so the "no new security finding" criterion hasn't been checked yet.
+
+The blocker, tacplus-dev/tacplus#954, closed today. The 2.7 build image is now published, and I checked its digest against the registry.
+
+**The merge request's three commits:**
+- **0055ce6:** `tacplus.yaml` now declares `"2.7"`. `tacplus.lock` pins tacplus 2.7.2, the newest 2.7 patch, and `build:2.7.2@sha256:43dbe999…`.
+- **87f2727:** adds a PROPOSALS.md entry about moving to 2.8. tacplus v2.8.0 and its build image were also published today, so 2.7 is already a line behind. I kept to the 2.7 the issue's acceptance criteria name, because 2.8 is a separate minor whose generated code may differ.
+- **6e274e6:** STATE.md, on its own as the last commit, now says floor 2.7, pinned to 2.7.2.
+
+**Checks:**
+- **Gates:** `just gates` passed in the `build:2.7.2` image: `tacplus build` left tracked files unchanged, `go mod tidy` had no diff, and gofmt, build, vet and every `go test` package passed. coop and eventbus still declare 2.6, which a 2.7 floor allows.
+- **Trace check:** `looper-trace check` passes. pigeon has no handlers for it to check (it reports 0), and this change touches none.
+
+**Left for the next run, once #21 merges:** run `just gates` on main, then tag and push `v0.1.12`. Nothing has landed on main since v0.1.11 beyond the planning files and HISTORY.md, and there are no release branches, so the patch is cut from main. Then update STATE.md's version line and comment on and close #18.
+
+**Problem with the looper machine:** some process running as root keeps writing objects into this worktree's `.git/objects`, about every 5 minutes. The directories it creates are root-owned, so my commits fail. One commit failed on this, and the land's own checkpoint logged "insufficient permission" errors. I got past it by copying two root-owned object directories into ones I own. The originals are still there, renamed to `.git/objects/root-owned-*`, and other root-owned directories remain. I put this in the run's checkpoint but haven't filed an issue against the looper.
+= success: I opened merge request #21 (https://github.com/tacplus-dev/pigeon/pull/21), which moves pigeon's tacplus floor to 2.7. The full gates passed in the land's local build, rebased onto main-green 30765be. That build doesn't run the security scans, so the "no new security finding" criterion hasn't been checked yet.
+
+The blocker, tacplus-dev/tacplus#954, closed today. The 2.7 build image is now published, and I checked its digest against the registry.
+
+**The merge request's three commits:**
+- **0055ce6:** `tacplus.yaml` now declares `"2.7"`. `tacplus.lock` pins tacplus 2.7.2, the newest 2.7 patch, and `build:2.7.2@sha256:43dbe999…`.
+- **87f2727:** adds a PROPOSALS.md entry about moving to 2.8. tacplus v2.8.0 and its build image were also published today, so 2.7 is already a line behind. I kept to the 2.7 the issue's acceptance criteria name, because 2.8 is a separate minor whose generated code may differ.
+- **6e274e6:** STATE.md, on its own as the last commit, now says floor 2.7, pinned to 2.7.2.
+
+**Checks:**
+- **Gates:** `just gates` passed in the `build:2.7.2` image: `tacplus build` left tracked files unchanged, `go mod tidy` had no diff, and gofmt, build, vet and every `go test` package passed. coop and eventbus still declare 2.6, which a 2.7 floor allows.
+- **Trace check:** `looper-trace check` passes. pigeon has no handlers for it to check (it reports 0), and this change touches none.
+
+**Left for the next run, once #21 merges:** run `just gates` on main, then tag and push `v0.1.12`. Nothing has landed on main since v0.1.11 beyond the planning files and HISTORY.md, and there are no release branches, so the patch is cut from main. Then update STATE.md's version line and comment on and close #18.
+
+**Problem with the looper machine:** some process running as root keeps writing objects into this worktree's `.git/objects`, about every 5 minutes. The directories it creates are root-owned, so my commits fail. One commit failed on this, and the land's own checkpoint logged "insufficient permission" errors. I got past it by copying two root-owned object directories into ones I own. The originals are still there, renamed to `.git/objects/root-owned-*`, and other root-owned directories remain. I put this in the run's checkpoint but haven't filed an issue against the looper.
+= usage: {"claude-opus-5-5":{"inputTokens":76,"outputTokens":12146,"cacheReadInputTokens":1773223,"cacheCreationInputTokens":50231,"webSearchRequests":0,"costUSD":0.9997166000000001,"contextWindow":1000000,"maxOutputTokens":128000,"thinkingTokens":2310,"canonicalModel":"claude-opus-5-5","provider":"firstParty","costBasis":"list"}}
