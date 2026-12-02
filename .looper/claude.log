@@ -1,0 +1,150 @@
+= init
+= thinking_tokens
+= thinking_tokens
+> Bash cd /var/lib/looper-cache/work/pigeon/issues/22; /usr/local/bin/repo-looper --repo pigeon --issue-text 22 | tail -20; ls; cat tacplus.yaml tacplus.lock; cat justfile; git log --oneline -8; git show --stat HEAD~2 HEAD~3 | head -40
+< The build image for 2.8 is published, so nothing is blocking this. pigeon's dependencies declare their own floors: coop and opa 2.7, eventbus and stratum 2.6. A 2.8 floor is compatible with all of them, because a floor sets a minimum minor, not an exact one.  ## Fix  - `tacplus.yaml`: `tacplus: "2.8...
+= thinking_tokens
+= thinking_tokens
+> Bash cd /var/lib/looper-cache/work/pigeon/issues/22; git show 0055ce6 87f2727 | head -120; cat STATE.md; grep -n -i -B2 -A10 '2.8' PROPOSALS.md; gh issue view 22 --repo tacplus-dev/pigeon --json labels,timelineItems 2>/dev/null | head -c 600; which tacplus
+< commit 0055ce64b2d2b54135205e7add7cc0597b5bfdbd Author: tacplus-looper <noreply@anthropic.com> Date:   Tue Dec 1 14:43:48 2026 +0000      Move the tacplus floor to 2.7 and pin tacplus 2.7.2          2.7 is a released tacplus line (v2.7.0, 2026-11-26) and the floor follows     the newest released lin...
+= thinking_tokens
+= thinking_tokens
+> Bash cd /var/lib/looper-cache/work/pigeon/issues/22; gh release list --repo tacplus-dev/tacplus --limit 6; head -30 /usr/local/bin/tacplus; git fetch -q origin; git log --oneline v0.1.11..origin/main; git branch -r | grep release; git rev-parse HEAD origin/main origin/main-green
+< v2.6.18		v2.6.18	2026-12-02T08:11:40Z v2.7.3		v2.7.3	2026-12-01T21:37:31Z v2.8.0	Latest	v2.8.0	2026-12-01T12:41:00Z v2.7.2		v2.7.2	2026-12-01T12:24:22Z v2.7.1		v2.7.1	2026-12-01T00:56:10Z v2.6.17		v2.6.17	2026-11-28T13:11:43Z #!/usr/bin/env bash # Copyright (c) 2026 Jody Scott # SPDX-License-Identif...
+= thinking_tokens
+= thinking_tokens
+> Bash T=$(curl -s "https://ghcr.io/token?scope=repository:tacplus-dev/tacplus/build:pull" | python3 -c 'import sys,json;print(json.load(sys.stdin)["token"])'); for t in 2.8 2.8.0 2.8.1 2.7.2; do echo -n "$t: "; curl -sI -H "Authorization: Bearer $T" -H 'Accept: application/vnd.oci.image.index.v1+json, app...
+< 2.8: HTTP/2 200   docker-content-digest: sha256:94122edc10408bb0805862dad60b83c5a0be4255c35389d42c23618a37090118   2.8.0: HTTP/2 200   docker-content-digest: sha256:2b40f0b31b3143153bfb13f19f61bf5f591184687a846fe4662e4d34ec249911   2.8.1: HTTP/2 404    2.7.2: HTTP/2 200   docker-content-digest: sha2...
+= thinking_tokens
+= thinking_tokens
+> Bash cd /var/lib/looper-cache/work/pigeon/issues/22; sed -i 's/^tacplus: "2.7"$/tacplus: "2.8"/' tacplus.yaml; sed -i 's/^tacplus: 2.7.2$/tacplus: 2.8.0/; s|build:2.7.2@sha256:43dbe999db8090cfbb0eed5a0a5cf5970f6d75c6662fc4647111b10a5e08ada8|build:2.8.0@sha256:2b40f0b31b3143153bfb13f19f61bf5f591184687a846...
+< diff --git a/tacplus.lock b/tacplus.lock index 7d91662..e1784a6 100644 --- a/tacplus.lock +++ b/tacplus.lock @@ -1,4 +1,4 @@  # The tacplus release and build image every build of this repository runs, exactly.  # Written by `tacplus pin`; move it with `tacplus pin`, in a commit. A build never moves ...
+I've set the floor to 2.8 and pinned tacplus 2.8.0, using the image digest I checked on ghcr. Next I'll commit and run the full local gates.
+> Bash cd /var/lib/looper-cache/work/pigeon/issues/22; git commit -qam "Move the tacplus floor to 2.8 and pin tacplus 2.8.0  2.8 is a released tacplus line (v2.8.0, 2026-12-01, GitHub Latest) and the floor follows the newest released line (#5, #8 and #18 moved it the same way). Its build image is published...
+< Author identity unknown  *** Please tell me who you are.  Run    git config --global user.email "you@example.com"   git config --global user.name "Your Name"  to set your account's default identity. Omit --global to set the identity only in this repository.  fatal: empty ident name (for <looper-22@l...
+> Bash cd /var/lib/looper-cache/work/pigeon/issues/22; kill 1777995; cat /tmp/b22.log; git config user.name tacplus-looper; git config user.email noreply@anthropic.com; git commit -qam "Move the tacplus floor to 2.8 and pin tacplus 2.8.0  2.8 is a released tacplus line (v2.8.0, 2026-12-01, GitHub Latest) a...
+< /bin/bash: line 12: kill: (1777995) - No such process [2026-12-02T09:48:00Z] FATAL uncommitted changes: commit them first; --build builds your HEAD as committed 69c93d5 Move the tacplus floor to 2.8 and pin tacplus 2.8.0 1780175
+While that builds, I'll write the planning-file updates.
+> Bash cd /var/lib/looper-cache/work/pigeon/issues/22; sed -n 1,14p PROPOSALS.md; sed -n 20,40p PROPOSALS.md; git diff a8c4b27 origin/main -- PROPOSALS.md | head -30
+< # Proposals: pigeon  Written by loopers. Each proposal: what, why, links. Jody promotes accepted ones into ROADMAP.md (via an agent); the looper then marks it `promoted` or `declined` here with the date.  ## Open - **Close #1 as superseded by #5; update ROADMAP.md's floor lines** (2026-10-29, #5): #...
+= thinking_tokens
+= thinking_tokens
+= thinking_tokens
+= thinking_tokens
+= thinking_tokens
+= thinking_tokens
+= thinking_tokens
+= thinking_tokens
+= thinking_tokens
+> Bash cd /var/lib/looper-cache/work/pigeon/issues/22; sed -n '/## Promoted/,$p' PROPOSALS.md; cat /tmp/b22.log | tail -5
+< ## Promoted / declined [2026-12-02T09:48:06Z] checkpoint of #22 (a build) pushed to looper/pigeon-22:  5 files changed, 217 insertions(+), 4 deletions(-) [2026-12-02T09:48:06Z] build requested: pigeon 69c93d5, the gates full (no gates.yaml) the local build of pigeon 69c93d5, the gates full on base a...
+= thinking_tokens
+= thinking_tokens
+= thinking_tokens
+> Bash cd /var/lib/looper-cache/work/pigeon/issues/22; cat >> PROPOSALS.md <<'EOF' - **Move the tacplus floor to 2.8**: done 2026-12-02 (#22). The floor is 2.8, pinned to tacplus 2.8.0 and `build:2.8.0` by digest (`sha256:2b40f0b3…`). The entry above under Open is this one; it stays there only because main...
+< a5d630a PROPOSALS.md: the floor's move to 2.8 is done (#22) 69c93d5 Move the tacplus floor to 2.8 and pin tacplus 2.8.0 a8c4b27 Merge pull request #21 from tacplus-dev/looper/mr-pigeon-18
+Now the STATE.md update, in its own commit.
+> Bash cd /var/lib/looper-cache/work/pigeon/issues/22; python3 - <<'EOF' p='STATE.md'; s=open(p).read() rep=[("Last updated: 2026-12-01 by looper (#18).","Last updated: 2026-12-02 by looper (#22)."), ("""tacplus floor 2.7 (#18; 2.6 was #8's;   coop and eventbus declare 2.6, which a 2.7 floor allows), the b...
+<  STATE.md | 14 +++++++-------  1 file changed, 7 insertions(+), 7 deletions(-)
+> Bash for i in $(seq 1 55); do if ! kill -0 1780175 2>/dev/null; then break; fi; sleep 10; done; tail -5 /tmp/b22.log
+= task_started
+= task_notification
+< [2026-12-02T09:48:06Z] checkpoint of #22 (a build) pushed to looper/pigeon-22:  5 files changed, 217 insertions(+), 4 deletions(-) [2026-12-02T09:48:06Z] build requested: pigeon 69c93d5, the gates full (no gates.yaml) the local build of pigeon 69c93d5, the gates full on base a8c4b27, in the build im...
+> Bash for i in $(seq 1 58); do if ! kill -0 1780175 2>/dev/null; then break; fi; sleep 10; done; tail -4 /tmp/b22.log; tail -5 /var/lib/looper-cache/work/pigeon/runs/20261202T094721Z-issue-22/builds/20261202T094806Z-3267511838.log 2>/dev/null
+= task_started
+= task_notification
+< [2026-12-02T09:48:06Z] build requested: pigeon 69c93d5, the gates full (no gates.yaml) the local build of pigeon 69c93d5, the gates full on base a8c4b27, in the build image it pins, on this looper VM: its full log is /var/lib/looper-cache/work/pigeon/runs/20261202T094721Z-issue-22/builds/20261202T09...
+> Bash for i in $(seq 1 58); do if ! kill -0 1780175 2>/dev/null; then break; fi; sleep 10; done; tail -3 /tmp/b22.log; tail -8 /var/lib/looper-cache/work/pigeon/runs/20261202T094721Z-issue-22/builds/20261202T094806Z-3267511838.log
+= task_started
+= task_notification
+< it is waiting for a build slot: all 2 of this looper VM's (LOOPER_VM_BUILDS) are taken: cluster#87 97ac51c, looper#15 4c65310 [2026-12-02T09:58:07Z] waiting for the local build's verdict: running since 10m [2026-12-02T10:08:07Z] waiting for the local build's verdict: running since 20m still waiting ...
+> Bash cd /var/lib/looper-cache/work/pigeon/issues/22; /usr/local/bin/looper-trace check 2>&1 | tail -5; for i in $(seq 1 55); do if ! kill -0 1780175 2>/dev/null; then break; fi; sleep 10; done; tail -2 /tmp/b22.log; tail -4 /var/lib/looper-cache/work/pigeon/runs/20261202T094721Z-issue-22/builds/20261202T...
+= task_started
+= task_notification
+< looper-trace: /var/lib/looper-cache/work/pigeon/issues/22 verdict: pass (0 handlers, 0 findings) [2026-12-02T10:08:07Z] waiting for the local build's verdict: running since 20m [2026-12-02T10:18:07Z] waiting for the local build's verdict: running since 30m still waiting for a build slot: 2100s so fa...
+> Bash for i in $(seq 1 58); do if ! kill -0 1780175 2>/dev/null; then break; fi; sleep 10; done; tail -2 /tmp/b22.log; tail -6 /var/lib/looper-cache/work/pigeon/runs/20261202T094721Z-issue-22/builds/20261202T094806Z-3267511838.log
+= task_started
+= task_notification
+< [2026-12-02T10:18:07Z] waiting for the local build's verdict: running since 30m [2026-12-02T10:28:07Z] waiting for the local build's verdict: running since 40m still waiting for a build slot: 2520s so far still waiting for a build slot: 2580s so far still waiting for a build slot: 2640s so far still...
+= thinking_tokens
+= thinking_tokens
+My local build has been queued for about 47 minutes, because both of this VM's build slots are taken by other runs. I'm saving a checkpoint and continuing to wait.
+> Bash cd /var/lib/looper-cache/work/pigeon/issues/22; /usr/local/bin/repo-looper --repo pigeon --issue 22 --checkpoint "Floor moved to 2.8 and pinned to 2.8.0/build:2.8.0 by digest (69c93d5); PROPOSALS done-entry (a5d630a); STATE.md edit uncommitted pending the gates. Left: --build verdict, commit STATE.m...
+= task_started
+= task_notification
+< [2026-12-02T10:36:10Z] checkpoint of #22 (a step) pushed to looper/pigeon-22:  6 files changed, 271 insertions(+), 11 deletions(-) [2026-12-02T10:28:07Z] waiting for the local build's verdict: running since 40m [2026-12-02T10:38:07Z] waiting for the local build's verdict: running since 50m still wai...
+> Bash for i in $(seq 1 58); do if ! kill -0 1780175 2>/dev/null; then break; fi; sleep 10; done; tail -2 /tmp/b22.log; tail -4 /var/lib/looper-cache/work/pigeon/runs/20261202T094721Z-issue-22/builds/20261202T094806Z-3267511838.log
+= task_started
+= task_notification
+< it took build slot 2 of 2 after 3692s waiting verdict: success: the gates full passed ?   	github.com/tacplus-dev/pigeon/tacplus/types/vservices/userentitlements	[no test files] ok  	github.com/tacplus-dev/pigeon/tacplus/utils	0.005s [2026-12-02T10:50:37Z] verdict: pass verdict: success: the gates f...
+> Bash L=/var/lib/looper-cache/work/pigeon/runs/20261202T094721Z-issue-22/builds/20261202T094806Z-3267511838.log; grep -n -iE 'tacplus build|go mod tidy|gofmt|govuln|security|finding|exception|2\.8\.0|FAIL|error' $L | head -30
+< <persisted-output> Output too large (103.9KB). Full output saved to: /var/lib/looper-cache/work/pigeon/homes/looper-22/.claude/projects/-var-lib-looper-cache-work-pigeon-issues-22/8f55fc8e-fab0-4abd-bb4c-523e9924642e/tool-results/bu2ladzyl.txt  Preview (first 2KB): 1:local build of pigeon 69c93d5, t...
+> Bash L=/var/lib/looper-cache/work/pigeon/runs/20261202T094721Z-issue-22/builds/20261202T094806Z-3267511838.log; grep -n -iE 'govuln|vulnerab|security|semgrep|trivy|new finding|check-generated|^\+ |just ' $L | grep -v INFO | grep -v DEBUG | head -30; tail -30 $L | grep -v '^ok\|no test files'
+< 74:[2026-12-02T10:49:39Z] gates: pigeon 69c93d56eea8465faea60bee467c885945e6b6e7: just gates [2026-12-02T10:50:37Z] verdict: pass verdict: success: the gates full passed
+`just gates` passed in `build:2.8.0`. I'll commit STATE.md and open the merge request.
+> Bash cd /var/lib/looper-cache/work/pigeon/issues/22; git commit -qam "STATE.md: the tacplus floor is 2.8, pinned to 2.8.0 (#22)  Co-Authored-By: Claude <noreply@anthropic.com>"; git log --oneline -4; nohup /usr/local/bin/repo-looper --repo pigeon --issue 22 --land > /tmp/l22.log 2>&1 & echo $!
+< b3dd196 STATE.md: the tacplus floor is 2.8, pinned to 2.8.0 (#22) a5d630a PROPOSALS.md: the floor's move to 2.8 is done (#22) 69c93d5 Move the tacplus floor to 2.8 and pin tacplus 2.8.0 a8c4b27 Merge pull request #21 from tacplus-dev/looper/mr-pigeon-18 814745
+> Bash for i in $(seq 1 58); do if ! kill -0 814745 2>/dev/null; then break; fi; sleep 10; done; tail -6 /tmp/l22.log
+= task_started
+= task_notification
+< [2026-12-02T10:50:51Z] the gates full (no gates.yaml) on your commits rebased onto main-green a8c4b27, the last main the rolling check found green: a local build on this looper VM before the merge request opens (looper#250)
+> Bash for i in $(seq 1 58); do if ! kill -0 814745 2>/dev/null; then break; fi; sleep 10; done; tail -4 /tmp/l22.log
+= task_started
+= task_notification
+< [2026-12-02T10:50:51Z] the gates full (no gates.yaml) on your commits rebased onto main-green a8c4b27, the last main the rolling check found green: a local build on this looper VM before the merge request opens (looper#250)
+> Bash for i in $(seq 1 58); do if ! kill -0 814745 2>/dev/null; then break; fi; sleep 10; done; tail -4 /tmp/l22.log
+= task_started
+= task_notification
+< [2026-12-02T10:50:51Z] the gates full (no gates.yaml) on your commits rebased onto main-green a8c4b27, the last main the rolling check found green: a local build on this looper VM before the merge request opens (looper#250)
+> Bash for i in $(seq 1 58); do if ! kill -0 814745 2>/dev/null; then break; fi; sleep 10; done; tail -4 /tmp/l22.log; ls -t /var/lib/looper-cache/work/pigeon/runs/20261202T094721Z-issue-22/builds/ | head -2
+= task_started
+= task_notification
+< [2026-12-02T10:50:51Z] the gates full (no gates.yaml) on your commits rebased onto main-green a8c4b27, the last main the rolling check found green: a local build on this looper VM before the merge request opens (looper#250) 20261202T105051Z-1179871.log 20261202T094806Z-3267511838.ended
+> Bash for i in $(seq 1 58); do if ! kill -0 814745 2>/dev/null; then break; fi; sleep 10; done; tail -4 /tmp/l22.log; tail -2 /var/lib/looper-cache/work/pigeon/runs/20261202T094721Z-issue-22/builds/20261202T105051Z-1179871.log
+= task_started
+= task_notification
+< [2026-12-02T10:50:51Z] the gates full (no gates.yaml) on your commits rebased onto main-green a8c4b27, the last main the rolling check found green: a local build on this looper VM before the merge request opens (looper#250) still waiting for a build slot: 2821s so far still waiting for a build slot:...
+The land's build has been waiting about 48 minutes for a build slot. I'm still polling it.
+> Bash for i in $(seq 1 58); do if ! kill -0 814745 2>/dev/null; then break; fi; sleep 10; done; tail -3 /tmp/l22.log; tail -2 /var/lib/looper-cache/work/pigeon/runs/20261202T094721Z-issue-22/builds/20261202T105051Z-1179871.log
+= task_started
+= task_notification
+< [2026-12-02T10:50:51Z] the gates full (no gates.yaml) on your commits rebased onto main-green a8c4b27, the last main the rolling check found green: a local build on this looper VM before the merge request opens (looper#250) still waiting for a build slot: 3421s so far still waiting for a build slot:...
+> Bash for i in $(seq 1 58); do if ! kill -0 814745 2>/dev/null; then break; fi; sleep 10; done; tail -3 /tmp/l22.log; tail -2 /var/lib/looper-cache/work/pigeon/runs/20261202T094721Z-issue-22/builds/20261202T105051Z-1179871.log
+= task_started
+= task_notification
+< [2026-12-02T11:57:55Z] checkpoint of #22 (merge request) pushed to looper/pigeon-22:  7 files changed, 326 insertions(+), 11 deletions(-) [2026-12-02T11:57:59Z] opened: the merge request #23 of looper/pigeon-22, https://github.com/tacplus-dev/pigeon/pull/23: b3dd196 on main-green a8c4b27, the last m...
+> Bash cd /var/lib/looper-cache/work/pigeon/issues/22; /usr/local/bin/repo-looper --repo pigeon --issue 22 --checkpoint "MR #23 open (b3dd196 on main-green a8c4b27, gates full green): floor 2.8, lock pins tacplus 2.8.0 + build:2.8.0@sha256:2b40f0b3...; PROPOSALS done-entry; STATE.md. Left after merge: drop...
+< [2026-12-02T11:58:13Z] checkpoint of #22 (a step) pushed to looper/pigeon-22:  7 files changed, 329 insertions(+), 11 deletions(-)
+Merge request #23 is open: https://github.com/tacplus-dev/pigeon/pull/23. It moves pigeon's tacplus floor to 2.8, and `just gates` passed on it in the land's own build (`b3dd196`, based on main-green `a8c4b27`).
+
+**What changed:**
+- `tacplus.yaml` now declares floor `"2.8"`.
+- `tacplus.lock` pins tacplus 2.8.0 and `build:2.8.0@sha256:2b40f0b3…`. I couldn't run `tacplus pin` (it needs a container runtime, which this VM doesn't have), so I wrote the two lines by hand. I took the digest from ghcr and checked the method: the same lookup gives exactly the digest already in the lock for 2.7.2. The build ran in that pinned image.
+- `STATE.md` now says the floor is 2.8, pinned to 2.8.0, with the dependencies' own floors (coop and opa 2.7, eventbus and stratum 2.6).
+- `PROPOSALS.md` has an entry under "Promoted / declined" saying the move to 2.8 is done. I left the old entry under "Open" in place: main rewrote that exact line after main-green, so editing it here would have made the pull request conflict. It should be removed once #23 merges.
+
+**Not verified:** the issue asks that the build's security checks add no new failing finding. My local build log shows no security-check output, so I couldn't confirm that.
+
+Trace propagation: no handlers changed, and `looper-trace check` reports a pass with 0 handlers found.
+
+**Left for the next run, once #23 merges:**
+1. Remove the stale "Open" entry in `PROPOSALS.md`.
+2. Run `just gates` on merged main, then tag and push `v0.1.12` there. Main has taken no features since v0.1.11 and there are no release branches, so no backports are needed.
+3. Comment on #22 with the results and close it.
+= success: Merge request #23 is open: https://github.com/tacplus-dev/pigeon/pull/23. It moves pigeon's tacplus floor to 2.8, and `just gates` passed on it in the land's own build (`b3dd196`, based on main-green `a8c4b27`).
+
+**What changed:**
+- `tacplus.yaml` now declares floor `"2.8"`.
+- `tacplus.lock` pins tacplus 2.8.0 and `build:2.8.0@sha256:2b40f0b3…`. I couldn't run `tacplus pin` (it needs a container runtime, which this VM doesn't have), so I wrote the two lines by hand. I took the digest from ghcr and checked the method: the same lookup gives exactly the digest already in the lock for 2.7.2. The build ran in that pinned image.
+- `STATE.md` now says the floor is 2.8, pinned to 2.8.0, with the dependencies' own floors (coop and opa 2.7, eventbus and stratum 2.6).
+- `PROPOSALS.md` has an entry under "Promoted / declined" saying the move to 2.8 is done. I left the old entry under "Open" in place: main rewrote that exact line after main-green, so editing it here would have made the pull request conflict. It should be removed once #23 merges.
+
+**Not verified:** the issue asks that the build's security checks add no new failing finding. My local build log shows no security-check output, so I couldn't confirm that.
+
+Trace propagation: no handlers changed, and `looper-trace check` reports a pass with 0 handlers found.
+
+**Left for the next run, once #23 merges:**
+1. Remove the stale "Open" entry in `PROPOSALS.md`.
+2. Run `just gates` on merged main, then tag and push `v0.1.12` there. Main has taken no features since v0.1.11 and there are no release branches, so no backports are needed.
+3. Comment on #22 with the results and close it.
+= usage: {"claude-opus-5-5":{"inputTokens":60,"outputTokens":10515,"cacheReadInputTokens":1330922,"cacheCreationInputTokens":42224,"webSearchRequests":0,"costUSD":0.8145164,"contextWindow":1000000,"maxOutputTokens":128000,"thinkingTokens":1910,"canonicalModel":"claude-opus-5-5","provider":"firstParty","costBasis":"list"}}
