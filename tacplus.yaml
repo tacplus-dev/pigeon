@@ -1,7 +1,7 @@
 kind: service
 # The compiler floor. The build runs exactly the release and build image tacplus.lock pins
 # (`tacplus pin`, in a commit).
-tacplus: "2.7"
+tacplus: "2.8"
 language: go
 src: proto
 # The pigeon talks to its dog on the coop's thread topic, which publishes
