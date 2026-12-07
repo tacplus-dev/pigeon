@@ -175,6 +175,46 @@ func TestDockerfileUpgradesBase(t *testing.T) {
 	t.Error("Dockerfile: no RUN line adds packages")
 }
 
+// The image's stage fails the build below the fixed OpenSSL (CVE-2026-107494, CVE-2026-124709) and busybox
+// (CVE-2026-140044), which alpine 3.24.4's base lacks: Alpine's index moves, so the floors are what pin
+// (tacplus-dev/tenantecho#28). The RUN script that upgrades is the last stage's, and it parses (bash -n: bash
+// reads every construct the script's sh uses).
+func TestDockerfileFloors(t *testing.T) {
+	dockerfile, err := os.ReadFile("../Dockerfile")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var stage []string
+	for _, line := range strings.Split(string(dockerfile), "\n") {
+		if fields := strings.Fields(line); len(fields) > 0 && strings.ToUpper(fields[0]) == "FROM" {
+			stage = nil
+		}
+		stage = append(stage, line)
+	}
+	var script []string
+	for _, line := range stage {
+		if len(script) == 0 && !strings.HasPrefix(line, "RUN apk upgrade --no-cache ") {
+			continue
+		}
+		body, more := strings.CutSuffix(line, "\\")
+		script = append(script, strings.TrimPrefix(body, "RUN "))
+		if !more {
+			break
+		}
+	}
+	upgrade := strings.Join(script, "") // as docker joins a continued line: the backslash and newline dropped
+	for _, want := range []string{"apk add --no-cache", "libssl3=3.5.10-r0", "libcrypto3=3.5.10-r0", "busybox=1.37.0-r32", "apk version -t", "exit 1"} {
+		if !strings.Contains(upgrade, want) {
+			t.Errorf("Dockerfile: the last stage's apk upgrade does not hold %q", want)
+		}
+	}
+	cmd := exec.Command("bash", "-n")
+	cmd.Stdin = strings.NewReader(upgrade)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Errorf("Dockerfile: the apk upgrade's RUN script does not parse: %v\n%s", err, out)
+	}
+}
+
 // Every base the release image builds from is pinned by digest, so a rebuild of the same commit ships the
 // base it was gated and scanned on, not whatever its tag names that day (#17; tacplus-dev/roadmap
 // decisions/security-gates-ship-only-2026-11-23.md, point 2). An ARG in a FROM is read at its default.
