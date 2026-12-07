@@ -176,9 +176,9 @@ func TestDockerfileUpgradesBase(t *testing.T) {
 }
 
 // The image's stage fails the build below the fixed OpenSSL (CVE-2026-107494, CVE-2026-124709) and busybox
-// (CVE-2026-140044), which alpine 3.24.4's base lacks: Alpine's index moves, so the floors are what pin
-// (tacplus-dev/tenantecho#28). The RUN script that upgrades is the last stage's, and it parses (bash -n: bash
-// reads every construct the script's sh uses).
+// (busybox, ssl_client: CVE-2026-140044), which alpine 3.24.4's base lacks: Alpine's index moves, so the
+// floors are what pin (tacplus-dev/tenantecho#28). The RUN script that upgrades is the last stage's, and it
+// parses (bash -n: bash reads every construct the script's sh uses).
 func TestDockerfileFloors(t *testing.T) {
 	dockerfile, err := os.ReadFile("../Dockerfile")
 	if err != nil {
@@ -203,7 +203,7 @@ func TestDockerfileFloors(t *testing.T) {
 		}
 	}
 	upgrade := strings.Join(script, "") // as docker joins a continued line: the backslash and newline dropped
-	for _, want := range []string{"apk add --no-cache", "libssl3=3.5.10-r0", "libcrypto3=3.5.10-r0", "busybox=1.37.0-r32", "apk version -t", "exit 1"} {
+	for _, want := range []string{"apk add --no-cache", "libssl3=3.5.10-r0", "libcrypto3=3.5.10-r0", "busybox=1.37.0-r32", "ssl_client=1.37.0-r32", "apk version -t", "exit 1"} {
 		if !strings.Contains(upgrade, want) {
 			t.Errorf("Dockerfile: the last stage's apk upgrade does not hold %q", want)
 		}

@@ -32,17 +32,17 @@ Overwritten to stay current (loopers and agents). Last updated: 2026-12-07 by th
   (#20, the tacplus 2.6.17 pin) is tagged, its release run publishing it. v0.1.0 is tagged with no image: its tree predates
   `tacplus.lock`, and the floor's `build:2.5` image has no `tacplus` on the PATH of the non-root user the workflow
   builds as, so v0.1.1 is the first image, as #2 allows. Not deployed.
-- **Release image base (tacplus-dev/tenantecho#28; no pigeon issue):** `alpine:3.24@sha256:f59abe65…` (3.24.4, still
-  the tag's newest) ships OpenSSL 3.5.9-r0 (libssl3, libcrypto3: CVE-2026-107494, CVE-2026-124709) and busybox
-  1.37.0-r31 (busybox, busybox-binsh, ssl_client: CVE-2026-140044). The upgrade (#13) took whatever the index held;
-  now the image's stage runs `apk upgrade --no-cache`, then fails the build below libssl3 and libcrypto3 3.5.10-r0 and
-  busybox 1.37.0-r32 (`apk version -t` against `/lib/apk/db/installed`); Alpine keeps no dated snapshot of its index,
+- **Release image base (tacplus-dev/tenantecho#28; no pigeon issue):** `alpine:3.24@sha256:f59abe65…` (3.24.4, still the
+  tag's newest) ships OpenSSL 3.5.9-r0 (libssl3, libcrypto3: CVE-2026-107494, CVE-2026-124709) and busybox 1.37.0-r31
+  (busybox, busybox-binsh, ssl_client: CVE-2026-140044). The upgrade (#13) took whatever the index held; now the image's
+  stage runs `apk upgrade --no-cache`, then fails the build below libssl3 and libcrypto3 3.5.10-r0 and busybox and
+  ssl_client 1.37.0-r32 (`apk version -t` against `/lib/apk/db/installed`); Alpine keeps no dated snapshot of its index,
   so the floors are what pin. `TestDockerfileFloors` (`ci/release_test.go`) checks that the last stage's upgrade holds
   the floors and that `bash -n` parses its script. Unreleased: no image is built with it yet (move the digest once
-  `alpine:3.24` carries the fixes). `security-exceptions.yaml` accepts the base digest's CVE-2026-107494 and
-  CVE-2026-124709, and its busybox's and busybox-binsh's CVE-2026-140044, until 2026-12-31: the release scan reads them
-  once it scans an ARG-named base (tacplus-dev/looper#398). ssl_client's CVE-2026-140044 is not accepted (no floor holds
-  ssl_client), so that scan fails on it.
+  `alpine:3.24` carries the fixes). `security-exceptions.yaml` accepts the base digest's CVE-2026-107494,
+  CVE-2026-124709 and CVE-2026-140044 (busybox, busybox-binsh, ssl_client), until 2026-12-31: the release scan reads
+  them once it scans an ARG-named base (tacplus-dev/looper#398). ssl_client is floored too and busybox-binsh depends on
+  exactly its busybox's version, so the floors hold every package those findings name, and that scan passes.
 - **Known gaps:** the image is linux/arm64 only, as the fleets run (`PLATFORMS` in release.yml turns amd64 on;
   PROPOSALS.md). The looper's `tacplus` wrapper runs the pinned release, in its line's `build:2.8` image; the Go gates
   run in the lock's `build_image`. Building main in tacplus-dev/build from the pin is #9.
