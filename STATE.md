@@ -1,6 +1,6 @@
 # State: pigeon
 
-Overwritten to stay current (loopers and agents). Last updated: 2026-12-07 by an agent (tacplus-dev/tenantecho#28).
+Overwritten to stay current (loopers and agents). Last updated: 2026-12-07 by the project looper (tacplus-dev/looper#398).
 
 - **Version / line:** v0.1.11 (the 0.1 line, tagged at 2dbf75d; #20), its image `ghcr.io/tacplus-dev/pigeon:0.1.11`,
   which the line tag `:0.1` names once its release run publishes it (linux/arm64; #2); tacplus floor 2.8 (#22; 2.7 was #18's, 2.6 #8's;
@@ -39,7 +39,10 @@ Overwritten to stay current (loopers and agents). Last updated: 2026-12-07 by an
   busybox 1.37.0-r32 (`apk version -t` against `/lib/apk/db/installed`); Alpine keeps no dated snapshot of its index,
   so the floors are what pin. `TestDockerfileFloors` (`ci/release_test.go`) checks that the last stage's upgrade holds
   the floors and that `bash -n` parses its script. Unreleased: no image is built with it yet (move the digest once
-  `alpine:3.24` carries the fixes).
+  `alpine:3.24` carries the fixes). `security-exceptions.yaml` accepts the base digest's CVE-2026-107494 and
+  CVE-2026-124709, and its busybox's and busybox-binsh's CVE-2026-140044, until 2026-12-31: the release scan reads them
+  once it scans an ARG-named base (tacplus-dev/looper#398). ssl_client's CVE-2026-140044 is not accepted (no floor holds
+  ssl_client), so that scan fails on it.
 - **Known gaps:** the image is linux/arm64 only, as the fleets run (`PLATFORMS` in release.yml turns amd64 on;
   PROPOSALS.md). The looper's `tacplus` wrapper runs the pinned release, in its line's `build:2.8` image; the Go gates
   run in the lock's `build_image`. Building main in tacplus-dev/build from the pin is #9.
