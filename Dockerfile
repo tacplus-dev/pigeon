@@ -56,5 +56,5 @@ ARG TARGETARCH
 COPY bin/pigeonhost-linux-${TARGETARCH} /usr/local/bin/pigeonhost
 USER 65532
 COPY --from=launcher /launcher-${TARGETARCH} /usr/local/bin/launcher
-ENV LAUNCH_CMD="pigeonhost" HEALTH_PORT=8443
+ENV LAUNCH_CMD="pigeonhost" HEALTH_PORT=8444
 ENTRYPOINT ["launcher"]

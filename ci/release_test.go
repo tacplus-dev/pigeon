@@ -438,3 +438,17 @@ func TestBuildImage(t *testing.T) {
 		})
 	}
 }
+
+// The launcher probes the chassis's plaintext health port, 8444: pointed at the TLS port (8443) without
+// HEALTH_CA it fails every probe and kills the child after 5 minutes (the launcher's README; seatrials
+// 2026-12-08, every pigeonhost-shaped image restarted every 5 minutes).
+func TestLauncherProbesThePlaintextHealthPort(t *testing.T) {
+	dockerfile, err := os.ReadFile(filepath.Join("..", "Dockerfile"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	const want = `ENV LAUNCH_CMD="pigeonhost" HEALTH_PORT=8444`
+	if !strings.Contains(string(dockerfile), want+"\n") {
+		t.Errorf("Dockerfile does not set %s on one line (the launcher's HEALTH_PORT must be the chassis's health_probe_port)", want)
+	}
+}
