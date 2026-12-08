@@ -80,10 +80,10 @@ func run() error {
 	// said before a task could be heard; and leave when the coop ends the run.
 	go func() {
 		time.Sleep(2 * time.Second)
-		if err := h.Ready(context.Background()); err != nil {
-			zap.L().Error("saying Ready", zap.Error(err))
-		}
+		ctx, cancel := context.WithCancel(context.Background())
+		go retryReady(ctx, h)
 		<-h.Done()
+		cancel()
 		zap.L().Info("run ended; leaving")
 		s.Close()
 		os.Exit(0)
@@ -100,3 +100,18 @@ func (server) CheckHealth() healthreport_pb.InstanceStatus {
 	return healthreport_pb.InstanceStatus_INSTANCE_STATUS_HEALTHY
 }
 func (server) RegisterAdditionalServices(grpc.ServiceRegistrar) {}
+
+func retryReady(ctx context.Context, h *host.Host) {
+	for ctx.Err() == nil {
+		err := h.Ready(ctx)
+		if err == nil {
+			return
+		}
+		zap.L().Error("saying Ready", zap.Error(err))
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(time.Second):
+		}
+	}
+}
