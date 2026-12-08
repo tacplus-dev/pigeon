@@ -50,11 +50,14 @@ type Host struct {
 	Kinds   map[string]Kind
 	Now     func() time.Time
 
-	mu    sync.Mutex
-	seq   int64
-	ready bool
-	done  chan struct{}
-	once  sync.Once
+	mu  sync.Mutex
+	seq int64
+	// ready is true once Ready has been published; readying is closed when
+	// the Ready publish in flight returns, nil when none is.
+	ready    bool
+	readying chan struct{}
+	done     chan struct{}
+	once     sync.Once
 }
 
 // Done is closed when the coop says the run has ended: the process should
@@ -85,16 +88,37 @@ func (h *Host) Ready(ctx context.Context) error {
 }
 
 // sayReady says Ready once, with the trace_id of the task that caused it, if
-// a task did.
+// a task did. It returns when Ready has been published, so nothing a task
+// publishes after it can reach the coop first: a Ready in flight is waited
+// for (until ctx ends), and one whose publish failed is said again.
 func (h *Host) sayReady(ctx context.Context, traceID string) error {
-	h.mu.Lock()
-	if h.ready {
+	for {
+		h.mu.Lock()
+		if h.ready {
+			h.mu.Unlock()
+			return nil
+		}
+		if inflight := h.readying; inflight != nil {
+			h.mu.Unlock()
+			select {
+			case <-inflight:
+				continue
+			case <-ctx.Done():
+				return ctx.Err()
+			}
+		}
+		inflight := make(chan struct{})
+		h.readying = inflight
 		h.mu.Unlock()
-		return nil
+
+		err := h.say(ctx, traceID, &pigeon_pb.FromPigeon{Body: &pigeon_pb.FromPigeon_Ready{Ready: &pigeon_pb.Ready{}}})
+		h.mu.Lock()
+		h.ready = err == nil
+		h.readying = nil
+		close(inflight)
+		h.mu.Unlock()
+		return err
 	}
-	h.ready = true
-	h.mu.Unlock()
-	return h.say(ctx, traceID, &pigeon_pb.FromPigeon{Body: &pigeon_pb.FromPigeon_Ready{Ready: &pigeon_pb.Ready{}}})
 }
 
 // OnMessage is the subscription to the coop's topic. Only this run's thread

@@ -6,6 +6,7 @@ package host
 import (
 	"context"
 	"errors"
+	"sync"
 	"testing"
 	"time"
 
@@ -205,4 +206,177 @@ func TestTraceIDArrivesOnWhatTheTaskCauses(t *testing.T) {
 			t.Fatalf("want an untraced startup Ready, then a result with t1: %v", *sent)
 		}
 	})
+}
+
+// A Ready whose publish fails leaves the host not ready, so Ready can be said
+// again (tacplus-dev/pigeon#26).
+func TestReadyRetriesAfterPublishFailure(t *testing.T) {
+	ctx := context.Background()
+	h, sent := newHost()
+	calls := 0
+	h.Publish = func(_ context.Context, m *coop_pb.PigeonMessage) error {
+		calls++
+		if calls == 1 {
+			return errors.New("temporary broker failure")
+		}
+		*sent = append(*sent, m)
+		return nil
+	}
+	if err := h.Ready(ctx); err == nil {
+		t.Fatal("the first publish fails, so Ready must too")
+	}
+	if err := h.Ready(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if calls != 2 {
+		t.Fatalf("Ready was not retried after its publish failed: got %d publish calls, want 2", calls)
+	}
+	if err := h.Ready(ctx); err != nil || calls != 2 {
+		t.Fatalf("Ready is said once it has been published: err %v, %d publish calls", err, calls)
+	}
+}
+
+// blockedReady is a host whose Ready publish blocks until release is closed;
+// started is closed when it is in the publisher. published records each
+// publish that returned nil, in order: "ready" or "result".
+func blockedReady(t *testing.T) (h *Host, started, release chan struct{}, published func() []string) {
+	t.Helper()
+	h, _ = newHost()
+	started, release = make(chan struct{}), make(chan struct{})
+	var mu sync.Mutex
+	var out []string
+	var once sync.Once
+	h.Publish = func(_ context.Context, m *coop_pb.PigeonMessage) error {
+		f := from(t, m)
+		if f.GetReady() != nil {
+			once.Do(func() { close(started) })
+			<-release
+		}
+		mu.Lock()
+		defer mu.Unlock()
+		if f.GetReady() != nil {
+			out = append(out, "ready")
+		} else {
+			out = append(out, "result")
+		}
+		return nil
+	}
+	return h, started, release, func() []string {
+		mu.Lock()
+		defer mu.Unlock()
+		return append([]string(nil), out...)
+	}
+}
+
+// A task that arrives while the startup Ready is still in the publisher waits
+// for it: the coop drops a result for a run its Ready has not made RUNNING
+// (tacplus-dev/pigeon#26).
+func TestConcurrentTaskWaitsForReadyPublication(t *testing.T) {
+	ctx := context.Background()
+	h, started, release, published := blockedReady(t)
+	readyDone := make(chan error, 1)
+	go func() { readyDone <- h.Ready(ctx) }()
+	<-started
+	taskDone := make(chan error, 1)
+	go func() { taskDone <- h.OnMessage(ctx, task(t, dog, "echo.ping", []byte("x")), nil) }()
+	select {
+	case err := <-taskDone: // the task did not wait; the order check below says so
+		taskDone <- err
+	case <-time.After(100 * time.Millisecond):
+	}
+	close(release)
+	for name, ch := range map[string]chan error{"Ready": readyDone, "task": taskDone} {
+		select {
+		case err := <-ch:
+			if err != nil {
+				t.Fatalf("%s: %v", name, err)
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatalf("%s did not return", name)
+		}
+	}
+	if got := published(); len(got) != 2 || got[0] != "ready" || got[1] != "result" {
+		t.Fatalf("want Ready published before Result, got %v", got)
+	}
+}
+
+// A task whose context ends while Ready is still unpublished returns the
+// context's error and publishes nothing (tacplus-dev/pigeon#26).
+func TestTaskContextEndsBeforeReadyIsPublished(t *testing.T) {
+	h, started, release, published := blockedReady(t)
+	readyDone := make(chan error, 1)
+	go func() { readyDone <- h.Ready(context.Background()) }()
+	<-started
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+	taskDone := make(chan error, 1)
+	go func() { taskDone <- h.OnMessage(ctx, task(t, dog, "echo.ping", []byte("x")), nil) }()
+	var err error
+	select {
+	case err = <-taskDone:
+	case <-time.After(5 * time.Second):
+		close(release)
+		t.Fatal("the task did not return when its context ended")
+	}
+	if got := published(); len(got) != 0 {
+		t.Fatalf("published %v before Ready was", got)
+	}
+	close(release)
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("want the context's error, got %v", err)
+	}
+	if err := <-readyDone; err != nil {
+		t.Fatal(err)
+	}
+	if got := published(); len(got) != 1 || got[0] != "ready" {
+		t.Fatalf("want only Ready, got %v", got)
+	}
+}
+
+// A task waiting on a Ready whose publish fails says Ready itself, then its
+// result.
+func TestTaskSaysReadyWhenTheStartupReadyFails(t *testing.T) {
+	ctx := context.Background()
+	h, sent := newHost()
+	started, release := make(chan struct{}), make(chan struct{})
+	var mu sync.Mutex
+	calls := 0
+	h.Publish = func(_ context.Context, m *coop_pb.PigeonMessage) error {
+		mu.Lock()
+		calls++
+		first := calls == 1
+		mu.Unlock()
+		if first {
+			close(started)
+			<-release
+			return errors.New("temporary broker failure")
+		}
+		mu.Lock()
+		defer mu.Unlock()
+		*sent = append(*sent, m)
+		return nil
+	}
+	readyDone := make(chan error, 1)
+	go func() { readyDone <- h.Ready(ctx) }()
+	<-started
+	taskDone := make(chan error, 1)
+	go func() { taskDone <- h.OnMessage(ctx, task(t, dog, "echo.ping", []byte("x")), nil) }()
+	time.Sleep(50 * time.Millisecond)
+	close(release)
+	if err := <-readyDone; err == nil {
+		t.Fatal("the startup Ready's publish failed, so Ready must too")
+	}
+	select {
+	case err := <-taskDone:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the task did not return")
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if len(*sent) != 2 || from(t, (*sent)[0]).GetReady() == nil || from(t, (*sent)[1]).GetResult() == nil {
+		t.Fatalf("want the task's Ready, then its Result: %v", *sent)
+	}
 }

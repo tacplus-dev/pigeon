@@ -1,6 +1,6 @@
 # State: pigeon
 
-Overwritten to stay current (loopers and agents). Last updated: 2026-12-08 by a looper child (release image per platform).
+Overwritten to stay current (loopers and agents). Last updated: 2026-12-08 by a looper child (Ready before any result, #26).
 
 - **Version / line:** v0.1.11 (the 0.1 line, tagged at 2dbf75d; #20), its image `ghcr.io/tacplus-dev/pigeon:0.1.11`,
   which the line tag `:0.1` names once its release run publishes it (linux/arm64; #2); tacplus floor 2.8 (#22; 2.7 was #18's, 2.6 #8's;
@@ -8,7 +8,7 @@ Overwritten to stay current (loopers and agents). Last updated: 2026-12-08 by a 
   tacplus 2.8.0 and its `build:2.8.0` image by digest (#22; 2.7.2 was #18's, 2.6.17 #20's, 2.6.16 #19's, 2.6.14 #16's,
   2.6.13 #10's, Go 1.27.4, fixing GO-2026-6859)
 - **Works:** the generic pigeon host `pigeonhost` with the built-in kind `echo.ping`; every message a task causes (its
-  Ready, result or failure) carries the task's `trace_id` (#7). In the pinned image (tacplus 2.8.0), `just gates` (`tacplus build` leaving every tracked file as it was, `go mod tidy` with no diff, gofmt,
+  Ready, result or failure) carries the task's `trace_id` (#7). A task's result is published only after the pigeon's Ready has been: a task waits (bounded by its context) for a Ready in flight, and a Ready whose publish failed is said again (#26). In the pinned image (tacplus 2.8.0), `just gates` (`tacplus build` leaving every tracked file as it was, `go mod tidy` with no diff, gofmt,
   `go build`, `go vet`, `go test ./...`; the justfile is #9's) passes; govulncheck v1.9.0 finds no vulnerabilities in the
   `pigeonhost` it builds (#8, #10).
   A pushed `vX.Y.Z` tag runs `.github/workflows/release.yml` (#2; README, Releases): the gates on the tag in its
