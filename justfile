@@ -43,8 +43,18 @@ build: generate
 test: build
   go test ./...
 
+# The release image's binary, for each of its platforms (the Dockerfile COPYs bin/pigeonhost-linux-${TARGETARCH}):
+# the release pipeline ships what the gates built, and they run on one machine, so they build it for every
+# platform, not their runner's alone. The flags are ci/release-build.sh's.
+binaries: generate
+  #!/usr/bin/env bash
+  set -euo pipefail
+  for arch in amd64 arm64; do
+    CGO_ENABLED=0 GOOS=linux GOARCH="$arch" go build -trimpath -ldflags="-s -w" -o "bin/pigeonhost-linux-$arch" ./cmd/pigeonhost
+  done
+
 # The gates every change passes before it is pushed.
-gates: check-generated test
+gates: check-generated test binaries
 
 clean:
-  rm -rf tacplus pigeonhost
+  rm -rf tacplus pigeonhost bin

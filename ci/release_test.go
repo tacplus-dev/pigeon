@@ -7,6 +7,7 @@
 package ci_test
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -218,15 +219,50 @@ func TestDockerfileFloors(t *testing.T) {
 // Every base the release image builds from is pinned by digest, so a rebuild of the same commit ships the
 // base it was gated and scanned on, not whatever its tag names that day (#17; tacplus-dev/roadmap
 // decisions/security-gates-ship-only-2026-11-23.md, point 2). An ARG in a FROM is read at its default.
+// scratch is no image (nothing is pulled): exactly scratch passes, as the launcher stage's FROM.
 func TestDockerfileBasesPinnedByDigest(t *testing.T) {
 	dockerfile, err := os.ReadFile("../Dockerfile")
 	if err != nil {
 		t.Fatal(err)
 	}
+	unpinned, froms := unpinnedBases(string(dockerfile))
+	for _, line := range unpinned {
+		t.Errorf("Dockerfile: %s, not <image>:<tag>@sha256:<digest>", line)
+	}
+	if froms == 0 {
+		t.Error("Dockerfile: no FROM line")
+	}
+}
+
+func TestUnpinnedBases(t *testing.T) {
+	const pinned = "alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf"
+	for _, tc := range []struct {
+		name, dockerfile string
+		unpinned         int
+	}{
+		{"scratch", "FROM scratch AS launcher\n", 0},
+		{"pinned through an ARG", "ARG BASE_IMAGE=" + pinned + "\nFROM ${BASE_IMAGE}\n", 0},
+		{"pinned, with a platform", "FROM --platform=linux/arm64 " + pinned + "\n", 0},
+		{"a floating tag", "FROM alpine:3.24\n", 1},
+		{"a floating tag through an ARG", "ARG BASE_IMAGE=alpine:3.24\nFROM ${BASE_IMAGE}\n", 1},
+		{"an image named like scratch", "FROM scratchy\n", 1},
+		{"scratch by a tag", "FROM scratch:latest\n", 1},
+		{"an earlier stage is not exempt", "FROM scratch AS launcher\nFROM launcher\n", 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got, _ := unpinnedBases(tc.dockerfile); len(got) != tc.unpinned {
+				t.Errorf("unpinnedBases = %q, want %d", got, tc.unpinned)
+			}
+		})
+	}
+}
+
+// unpinnedBases returns each FROM of dockerfile whose base is neither pinned by digest nor scratch, an ARG
+// in it read at its default, and how many FROMs there are.
+func unpinnedBases(dockerfile string) (unpinned []string, froms int) {
 	digest := regexp.MustCompile(`^[^@\s]+:[^@\s]+@sha256:[0-9a-f]{64}$`)
 	args := map[string]string{}
-	froms := 0
-	for _, line := range strings.Split(string(dockerfile), "\n") {
+	for _, line := range strings.Split(dockerfile, "\n") {
 		fields := strings.Fields(line)
 		if len(fields) < 2 {
 			continue
@@ -246,13 +282,122 @@ func TestDockerfileBasesPinnedByDigest(t *testing.T) {
 				}
 			}
 			image = os.Expand(image, func(name string) string { return args[name] })
-			if !digest.MatchString(image) {
-				t.Errorf("Dockerfile: %q builds from %q, not <image>:<tag>@sha256:<digest>", line, image)
+			if image != "scratch" && !digest.MatchString(image) {
+				unpinned = append(unpinned, fmt.Sprintf("%q builds from %q", line, image))
 			}
 		}
 	}
-	if froms == 0 {
-		t.Error("Dockerfile: no FROM line")
+	return unpinned, froms
+}
+
+// The release pipeline (tacplus-dev/looper's publish) builds the image for linux/amd64 and linux/arm64 in one
+// build, from what the gates built on one machine: the Dockerfile COPYs the binary of its platform, by a
+// ${TARGETARCH} path, and nothing from beside it without one, or one machine's binary would ship in every
+// platform's image. The launcher comes from the launcher stage, each binary by its checksum.
+func TestDockerfileBinaryPerPlatform(t *testing.T) {
+	dockerfile, err := os.ReadFile("../Dockerfile")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var lines []string // the instructions, a continued line joined as docker joins it
+	line := ""
+	for _, l := range strings.Split(string(dockerfile), "\n") {
+		if strings.HasPrefix(strings.TrimSpace(l), "#") {
+			continue
+		}
+		if body, more := strings.CutSuffix(strings.TrimRight(l, " \t"), "\\"); more {
+			line += body + " "
+			continue
+		}
+		lines = append(lines, line+l)
+		line = ""
+	}
+	last := 0
+	for i, l := range lines {
+		if f := strings.Fields(l); len(f) > 0 && strings.ToUpper(f[0]) == "FROM" {
+			last = i
+		}
+	}
+	arg, binary, launcher := -1, -1, -1
+	for i, l := range lines[last:] {
+		switch l {
+		case "ARG TARGETARCH":
+			arg = i
+		case "COPY bin/pigeonhost-linux-${TARGETARCH} /usr/local/bin/pigeonhost":
+			binary = i
+		case "COPY --from=launcher /launcher-${TARGETARCH} /usr/local/bin/launcher":
+			launcher = i
+		}
+	}
+	if binary < 0 {
+		t.Error("Dockerfile: the last stage does not COPY bin/pigeonhost-linux-${TARGETARCH} /usr/local/bin/pigeonhost")
+	} else if arg < 0 || arg > binary {
+		t.Error("Dockerfile: the last stage does not declare ARG TARGETARCH before it COPYs the binary")
+	}
+	if launcher < 0 {
+		t.Error("Dockerfile: the last stage does not COPY --from=launcher /launcher-${TARGETARCH} /usr/local/bin/launcher")
+	}
+	for _, l := range lines {
+		f := strings.Fields(l)
+		if len(f) < 3 || (strings.ToUpper(f[0]) != "COPY" && strings.ToUpper(f[0]) != "ADD") {
+			continue
+		}
+		var words []string
+		from, checksum := false, false
+		for _, w := range f[1:] {
+			from = from || strings.HasPrefix(w, "--from=")
+			checksum = checksum || strings.HasPrefix(w, "--checksum=sha256:")
+			if !strings.HasPrefix(w, "--") {
+				words = append(words, w)
+			}
+		}
+		for _, src := range words[:len(words)-1] {
+			switch {
+			case strings.Contains(src, "://"):
+				if !checksum {
+					t.Errorf("Dockerfile: %q fetches %s with no --checksum=sha256:", l, src)
+				}
+			case !from && !strings.Contains(src, "${TARGETARCH}"):
+				t.Errorf("Dockerfile: %q copies %s from beside it without ${TARGETARCH}", l, src)
+			}
+		}
+	}
+}
+
+// The gates build that binary for both platforms (just binaries, with a go that only says what it was asked).
+func TestGatesBuildEveryPlatform(t *testing.T) {
+	justfile, err := filepath.Abs("../justfile")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bin, work := t.TempDir(), t.TempDir()
+	log := filepath.Join(bin, "go.log")
+	fake := "#!/usr/bin/env bash\necho \"CGO_ENABLED=$CGO_ENABLED GOOS=$GOOS GOARCH=$GOARCH go $*\" >>" + log + "\n"
+	if err := os.WriteFile(filepath.Join(bin, "go"), []byte(fake), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command("just", "--justfile", justfile, "--working-directory", work, "--no-deps", "binaries")
+	cmd.Env = append(os.Environ(), "PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("just binaries: %v\n%s", err, out)
+	}
+	got, err := os.ReadFile(log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var want string
+	for _, arch := range []string{"amd64", "arm64"} {
+		want += "CGO_ENABLED=0 GOOS=linux GOARCH=" + arch + " go build -trimpath -ldflags=-s -w -o bin/pigeonhost-linux-" + arch + " ./cmd/pigeonhost\n"
+	}
+	if string(got) != want {
+		t.Errorf("just binaries ran:\n%s\nwant:\n%s", got, want)
+	}
+	show, err := exec.Command("just", "--justfile", justfile, "--show", "gates").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !regexp.MustCompile(`(?m)^gates:.*\bbinaries\b`).Match(show) {
+		t.Errorf("the gates do not run just binaries:\n%s", show)
 	}
 }
 

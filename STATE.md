@@ -1,6 +1,6 @@
 # State: pigeon
 
-Overwritten to stay current (loopers and agents). Last updated: 2026-12-07 by the project looper (tacplus-dev/looper#398).
+Overwritten to stay current (loopers and agents). Last updated: 2026-12-08 by a looper child (release image per platform).
 
 - **Version / line:** v0.1.11 (the 0.1 line, tagged at 2dbf75d; #20), its image `ghcr.io/tacplus-dev/pigeon:0.1.11`,
   which the line tag `:0.1` names once its release run publishes it (linux/arm64; #2); tacplus floor 2.8 (#22; 2.7 was #18's, 2.6 #8's;
@@ -43,6 +43,16 @@ Overwritten to stay current (loopers and agents). Last updated: 2026-12-07 by th
   CVE-2026-124709 and CVE-2026-140044 (busybox, busybox-binsh, ssl_client), until 2026-12-31: the release scan reads
   them once it scans an ARG-named base (tacplus-dev/looper#398). ssl_client is floored too and busybox-binsh depends on
   exactly its busybox's version, so the floors hold every package those findings name, and that scan passes.
+- **Release image's build (unreleased):** the Dockerfile COPYs `bin/pigeonhost-linux-${TARGETARCH}`, which `just gates`
+  builds for amd64 and arm64 (`just binaries`, ci/release-build.sh's flags), so the looper's release pipeline
+  (looper-build's publish, linux/amd64,linux/arm64, from the gates' `context/`) ships each platform its own binary; main
+  3cef4e9's Dockerfile (`bin/pigeonhost`, which the gates never built, and `launcher-linux-${TARGETARCH}`, which nothing
+  in the repository builds) would be refused there. The launcher comes from a `FROM scratch AS launcher` stage that ADDs
+  tacplus-dev/launcher v0.1.0's two binaries by URL and `--checksum` (opa's shape), so `TestDockerfileBasesPinnedByDigest`
+  passes exactly `scratch` (`TestUnpinnedBases`). `ci/release-image.sh` stages release.yml's from-source launcher
+  (`LAUNCHER_COMMIT`) only for a tag whose Dockerfile still COPYs it (v0.1.11 and before).
+  `TestDockerfileBinaryPerPlatform` and `TestGatesBuildEveryPlatform` check the COPYs and that the gates build both. No
+  image of this Dockerfile has been built yet.
 - **Known gaps:** the image is linux/arm64 only, as the fleets run (`PLATFORMS` in release.yml turns amd64 on;
   PROPOSALS.md). The looper's `tacplus` wrapper runs the pinned release, in its line's `build:2.8` image; the Go gates
   run in the lock's `build_image`. Building main in tacplus-dev/build from the pin is #9.

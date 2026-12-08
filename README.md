@@ -57,5 +57,8 @@ EOF
 
 The scripts are tested by `go test ./ci/`.
 
-The image runs under the [launcher](https://github.com/tacplus-dev/launcher), built from source at the commit
-`LAUNCHER_COMMIT` in release.yml names.
+The image runs under the [launcher](https://github.com/tacplus-dev/launcher), the release the Dockerfile pins
+(`LAUNCHER_VERSION`), each binary checked by its sha256. release.yml's from-source launcher build (`LAUNCHER_COMMIT`)
+serves only a tag whose Dockerfile still COPYs `launcher-linux-<arch>` (v0.1.11 and before), until a workflow change
+retires it. `just gates` builds `bin/pigeonhost-linux-<arch>` for amd64 and arm64, the binary the Dockerfile COPYs
+for its platform.
